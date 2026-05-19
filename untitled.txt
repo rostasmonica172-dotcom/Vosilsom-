@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vosilsom – Dashboard</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+  body { background:#f0f2f5; }
+
+  /* Container login/register */
+  .container { 
+    background:#1a1a1a; color:white; width:350px; padding:2rem; border-radius:12px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.5); margin:100px auto; text-align:center;
+  }
+  h1 { color:#4CAF50; margin-bottom:1rem; }
+  input { width:100%; padding:0.8rem; margin:0.5rem 0; border-radius:6px; border:none; background:#2c2c2c; color:white; }
+  input:focus { outline:none; box-shadow:0 0 5px #4CAF50; }
+  button { width:100%; padding:0.8rem; margin-top:1rem; border:none; border-radius:6px;
+    background:linear-gradient(90deg,#4CAF50,#45a049); color:white; cursor:pointer; transition: transform 0.2s, box-shadow 0.2s; }
+  button:hover { transform:translateY(-2px); box-shadow:0 5px 15px rgba(0,0,0,0.5);}
+  .toggle { margin-top:1rem; font-size:0.9rem; color:#bbb; cursor:pointer; }
+  .toggle span { color:#4CAF50; text-decoration:underline; }
+  .hidden { display:none; }
+
+  /* Dashboard */
+  #dashboard { display:none; padding:2rem; max-width:900px; margin:50px auto; background:white; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,0.2); }
+  #dashboard h2 { color:#4CAF50; margin-bottom:1rem; }
+  #dashboard p { margin-bottom:1rem; }
+  .logoutBtn { background:#e74c3c; margin-top:1rem; }
+</style>
+</head>
+<body>
+
+<div class="container" id="authContainer">
+  <h1>Vosilsom</h1>
+
+  <!-- Login -->
+  <form id="loginForm">
+    <input type="text" id="loginPhone" placeholder="Numărul tău de telefon" required>
+    <input type="password" id="loginPassword" placeholder="Parola" required>
+    <button type="submit">Conectează-te</button>
+    <div class="toggle">Nu ai cont? <span onclick="toggleForm()">Înregistrează-te</span></div>
+  </form>
+
+  <!-- Register -->
+  <form id="registerForm" class="hidden">
+    <input type="text" id="regName" placeholder="Numele tău" required>
+    <input type="text" id="regPhone" placeholder="Numărul tău de telefon" required>
+    <input type="password" id="regPassword" placeholder="Parola" required>
+    <input type="text" id="regCode" placeholder="Cod invitație" value="">
+    <div class="toggle">Ai deja cont? <span onclick="toggleForm()">Conectează-te</span></div>
+    <button type="submit">Înregistrează-te</button>
+  </form>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+  <h2>Bine ai venit, <span id="userName"></span>!</h2>
+  <p>Aceasta este zona ta personală Vosilsom.</p>
+  <p><strong>Număr de telefon:</strong> <span id="userPhone"></span></p>
+  <p><strong>Cod invitație folosit:</strong> <span id="userCode"></span></p>
+  <p>Aici poți adăuga grafice, statistici, sau alte funcționalități ale platformei.</p>
+  <button class="logoutBtn" onclick="logout()">Deconectează-te</button>
+</div>
+
+<script>
+function toggleForm() {
+  document.getElementById('loginForm').classList.toggle('hidden');
+  document.getElementById('registerForm').classList.toggle('hidden');
+}
+
+// Încarcă pagina “3 în 1”
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const inviteCode = params.get('incode');
+  const userPhone = params.get('user');
+
+  const users = JSON.parse(localStorage.getItem('vosilsomUsers')) || [];
+
+  if(userPhone){
+    const user = users.find(u => u.phone === userPhone);
+    if(user){
+      // User existent → direct dashboard
+      showDashboard(user);
+      return;
+    }
+  }
+
+  // Dacă nu există user, dar există cod invitație → precompletează și arată form
+  if(inviteCode){
+    document.getElementById('regCode').value = inviteCode;
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('registerForm').classList.remove('hidden');
+  }
+});
+
+// Înregistrare
+document.getElementById('registerForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const name = document.getElementById('regName').value;
+  const phone = document.getElementById('regPhone').value;
+  const password = document.getElementById('regPassword').value;
+  const code = document.getElementById('regCode').value;
+
+  let users = JSON.parse(localStorage.getItem('vosilsomUsers')) || [];
+  if(users.some(u => u.phone === phone)){
+    alert('Numărul de telefon deja folosit!');
+    return;
+  }
+  users.push({name, phone, password, code});
+  localStorage.setItem('vosilsomUsers', JSON.stringify(users));
+  alert(`Înregistrare efectuată! Dashboard-ul tău personal: ${window.location.origin}?user=${phone}`);
+  showDashboard({name, phone, code});
+});
+
+// Login
+document.getElementById('loginForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const phone = document.getElementById('loginPhone').value;
+  const password = document.getElementById('loginPassword').value;
+
+  const users = JSON.parse(localStorage.getItem('vosilsomUsers')) || [];
+  const user = users.find(u => u.phone === phone && u.password === password);
+  if(!user){
+    alert('Telefon sau parolă incorectă!');
+    return;
+  }
+  showDashboard(user);
+});
+
+// Dashboard
+function showDashboard(user){
+  document.getElementById('authContainer').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('userName').textContent = user.name;
+  document.getElementById('userPhone').textContent = user.phone;
+  document.getElementById('userCode').textContent = user.code;
+}
+
+// Logout
+function logout(){
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('authContainer').style.display = 'block';
+  document.getElementById('loginForm').reset();
+  document.getElementById('registerForm').reset();
+}
+</script>
+
+</body>
+</html>
